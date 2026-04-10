@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Vibe KTV - 主持人</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { background: #0a0a14; color: #fff; font-family: -apple-system, sans-serif; padding: 24px; }
+
+h1 { font-size: 1.4rem; margin-bottom: 4px; }
+.sub { color: #666; font-size: 0.8rem; margin-bottom: 24px; }
+
+.section { margin-bottom: 24px; }
+.section-title { font-size: 0.75rem; color: #555; text-transform: uppercase; letter-spacing: 2px; margin-bottom: 10px; }
+
+.btn-start {
+  width: 100%; padding: 20px;
+  background: linear-gradient(135deg, #ff0066, #aa00ff);
+  border: none; border-radius: 16px;
+  color: #fff; font-size: 1.3rem; font-weight: 900;
+  cursor: pointer; letter-spacing: 2px;
+  box-shadow: 0 8px 30px rgba(255,0,102,0.4);
+}
+.btn-start:disabled { opacity: 0.4; cursor: not-allowed; }
+
+.status-bar {
+  background: rgba(255,255,255,0.05);
+  border-radius: 10px; padding: 12px 16px;
+  font-size: 0.9rem; color: #aaa;
+  margin-bottom: 16px;
+}
+
+.progress-wrap {
+  background: rgba(255,255,255,0.08);
+  border-radius: 8px; height: 8px; overflow: hidden;
+  margin-bottom: 8px;
+}
+.progress-bar {
+  height: 100%;
+  background: linear-gradient(to right, #ff0066, #aa00ff);
+  width: 0%; transition: width 0.5s linear;
+}
+.progress-time { font-size: 0.75rem; color: #555; }
+
+audio { width: 100%; margin-top: 8px; }
+
+.trigger-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+
+.btn-trigger {
+  padding: 14px 8px;
+  border: 1px solid rgba(255,255,255,0.1);
+  border-radius: 12px;
+  background: rgba(255,255,255,0.05);
+  color: #fff; cursor: pointer;
+  font-size: 1.5rem;
+  display: flex; flex-direction: column;
+  align-items: center; gap: 4px;
+  transition: background 0.2s;
+}
+.btn-trigger span { font-size: 0.7rem; color: #888; }
+.btn-trigger:hover { background: rgba(255,255,255,0.12); }
+.btn-trigger:active { transform: scale(0.95); }
+
+.player-list { display: flex; flex-wrap: wrap; gap: 8px; }
+.player-chip {
+  background: rgba(255,255,255,0.07);
+  border-radius: 20px; padding: 6px 12px;
+  font-size: 0.82rem; color: #ccc;
+  display: flex; align-items: center; gap: 6px;
+}
+.empty-msg { color: #444; font-size: 0.85rem; }
+
+.qr-area { text-align: center; display: flex; flex-direction: column; align-items: center; }
+.qr-area canvas { border-radius: 12px; }
+#qr-canvas { display: flex; justify-content: center; }
+.qr-url { font-size: 0.8rem; color: #666; margin-top: 8px; }
+</style>
+</head>
+<body>
+
+<h1>🎛️ 主持人控制台</h1>
+<p class="sub">Vibe KTV</p>
+
+<!-- QR Code -->
+<div class="section">
+  <div class="section-title">加入連結</div>
+  <div class="qr-area">
+    <div id="qr-canvas"></div>
+    <div class="qr-url" id="qr-url"></div>
+  </div>
+</div>
+
+<!-- Start -->
+<div class="section">
+  <div class="status-bar" id="status-bar">等待玩家加入...</div>
+  <button class="btn-start" id="btn-start">🎵 開始遊戲</button>
+  <button class="btn-reset" id="btn-reset" style="width:100%;padding:10px;margin-top:8px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);border-radius:12px;color:#888;cursor:pointer;font-size:0.85rem;">⟳ 重置遊戲</button>
+</div>
+
+<!-- Progress -->
+<div class="section" id="progress-section" style="display:none">
+  <div class="section-title">播放進度</div>
+  <div class="progress-wrap"><div class="progress-bar" id="progress-bar"></div></div>
+  <div class="progress-time" id="progress-time">0:00 / 0:00</div>
+  <audio id="audio" src="/song.mp3" preload="auto"></audio>
+</div>
+
+<!-- Manual triggers -->
+<div class="section">
+  <div class="section-title">手動觸發（應急用）</div>
+  <div class="trigger-grid">
+    <button class="btn-trigger" onclick="manualTrigger('cow')">🐄<span>牛</span></button>
+    <button class="btn-trigger" onclick="manualTrigger('pig')">🐷<span>豬</span></button>
+    <button class="btn-trigger" onclick="manualTrigger('chicken')">🐔<span>雞</span></button>
+    <button class="btn-trigger" onclick="manualTrigger('sheep')">🐑<span>羊</span></button>
+    <button class="btn-trigger" onclick="manualTrigger('duck')">🦆<span>鴨</span></button>
+    <button class="btn-trigger" onclick="manualTrigger('horse')">🐴<span>馬</span></button>
+  </div>
+</div>
+
+<!-- Players -->
+<div class="section">
+  <div class="section-title">在線玩家 (<span id="player-count">0</span>)</div>
+  <div class="player-list" id="player-list">
+    <div class="empty-msg">還沒有玩家加入</div>
+  </div>
+</div>
+
+<script src="/qrcode.min.js"></script>
+<script src="/socket.io/socket.io.js"></script>
+<script>
+const socket = io();
+const audio = document.getElementById('audio');
+const btnStart = document.getElementById('btn-start');
+const statusBar = document.getElementById('status-bar');
+const progressSection = document.getElementById('progress-section');
+const progressBar = document.getElementById('progress-bar');
+const progressTime = document.getElementById('progress-time');
+
+// ---- Cue 點（秒）--- 根據 MP3 總長 172s 校準 ----
+// 歌曲結構：Intro ~8s，每段動物 ~14s，共兩輪（6 動物 × 2）
+// 第一輪：10, 24, 38, 52, 66, 80
+// 第二輪：96, 110, 124, 138, 152, 166
+const CUES = {
+  cow:     [10, 96],
+  pig:     [24, 110],
+  chicken: [38, 124],
+  sheep:   [52, 138],
+  duck:    [66, 152],
+  horse:   [80, 166],
+};
+
+const firedCues = new Set();
+
+// 歌詞時間點：每 ~14s 一節，覆蓋整首歌（172s）
+const LYRIC_TIMES = [
+  0, 4, 8,
+  10, 14, 18, 22,
+  24, 28, 32, 36,
+  38, 42, 46, 50,
+  52, 56, 60, 64,
+  66, 70, 74, 78,
+  80, 84, 88, 92,
+  96, 100, 104, 108,
+  110, 114, 118, 122,
+  124, 128, 132, 136,
+  138, 142, 146, 150,
+  152, 156, 160, 164,
+  166, 170,
+];
+let lastLyricIndex = -1;
+
+// ---- QR Code ----
+const joinUrl = `${window.location.protocol}//${window.location.hostname}:${window.location.port || 3000}`;
+document.getElementById('qr-url').textContent = joinUrl;
+new QRCode(document.getElementById('qr-canvas'), {
+  text: joinUrl,
+  width: 160, height: 160,
+  colorDark: '#fff', colorLight: '#0a0a14',
+});
+
+// ---- Start ----
+btnStart.addEventListener('click', () => {
+  btnStart.disabled = true;
+  statusBar.textContent = '倒數中...';
+  socket.emit('start');
+});
+
+socket.on('countdown', (n) => {
+  statusBar.textContent = `遊戲開始倒數：${n}`;
+});
+
+socket.on('play', () => {
+  statusBar.textContent = '🎵 播放中';
+  progressSection.style.display = 'block';
+  audio.play().catch(() => {
+    statusBar.textContent = '⚠️ 無法自動播放，請手動按下播放';
+  });
+  firedCues.clear();
+});
+
+// ---- 進度 + 自動 cue ----
+audio.addEventListener('timeupdate', () => {
+  const t = audio.currentTime;
+  const dur = audio.duration || 1;
+  progressBar.style.width = `${(t / dur) * 100}%`;
+  progressTime.textContent = `${fmt(t)} / ${fmt(dur)}`;
+
+  // 檢查 cue 點
+  for (const [animal, times] of Object.entries(CUES)) {
+    for (const cueTime of times) {
+      const key = `${animal}-${cueTime}`;
+      if (!firedCues.has(key) && t >= cueTime) {
+        firedCues.add(key);
+        socket.emit('manual-trigger', { animalId: animal });
+      }
+    }
+  }
+
+  // 歌詞同步
+  let lyricIndex = -1;
+  for (let i = LYRIC_TIMES.length - 1; i >= 0; i--) {
+    if (audio.currentTime >= LYRIC_TIMES[i]) {
+      lyricIndex = i;
+      break;
+    }
+  }
+  if (lyricIndex !== lastLyricIndex) {
+    lastLyricIndex = lyricIndex;
+    socket.emit('lyric-sync', { index: lyricIndex });
+  }
+});
+
+audio.addEventListener('ended', () => {
+  statusBar.textContent = '🎤 歌曲結束！';
+  btnStart.disabled = false;
+  btnStart.textContent = '🔁 再玩一次';
+  firedCues.clear();
+  lastLyricIndex = -1;
+});
+
+function fmt(s) {
+  const m = Math.floor(s / 60);
+  const sec = Math.floor(s % 60).toString().padStart(2, '0');
+  return `${m}:${sec}`;
+}
+
+document.getElementById('btn-reset').addEventListener('click', () => {
+  socket.emit('reset-game');
+  btnStart.disabled = false;
+  btnStart.textContent = '🎵 開始遊戲';
+  statusBar.textContent = '遊戲已重置，等待玩家加入...';
+  audio.pause();
+  audio.currentTime = 0;
+  progressSection.style.display = 'none';
+  firedCues.clear();
+  lastLyricIndex = -1;
+});
+
+// ---- Manual trigger ----
+function manualTrigger(animalId) {
+  socket.emit('manual-trigger', { animalId });
+}
+
+// ---- Player list ----
+socket.on('player-list', (players) => {
+  document.getElementById('player-count').textContent = players.length;
+  const list = document.getElementById('player-list');
+  if (players.length === 0) {
+    list.innerHTML = '<div class="empty-msg">還沒有玩家加入</div>';
+    return;
+  }
+  list.innerHTML = players.map(p => {
+    const safeName = p.name.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    return `<div class="player-chip">${p.animal.emoji} ${safeName}</div>`;
+  }).join('');
+});
+</script>
+
+</body>
+</html>

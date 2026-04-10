@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>🎤 Vibe KTV</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="page">
+  <div class="title">🎤 Vibe KTV</div>
+  <div class="subtitle">加入遊戲，成為一隻動物！</div>
+  <input class="input-field" id="name-input" type="text" placeholder="你的名字（可不填）" maxlength="20">
+  <button class="btn-join" id="join-btn">加入 🐾</button>
+</div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script>
+  const socket = io();
+  const btn = document.getElementById('join-btn');
+  const nameInput = document.getElementById('name-input');
+
+  btn.addEventListener('click', () => {
+    const name = nameInput.value.trim();
+    sessionStorage.setItem('playerName', name || '匿名');
+    btn.disabled = true;
+    btn.textContent = '分配中...';
+    socket.emit('join', { name });
+  });
+
+  socket.on('assigned', (animal) => {
+    sessionStorage.setItem('animal', JSON.stringify(animal));
+    window.location.href = '/play.html';
+  });
+
+  socket.on('connect_error', () => {
+    btn.disabled = false;
+    btn.textContent = '加入 🐾';
+    alert('連線失敗，請重試');
+  });
+</script>
+</body>
+</html>
