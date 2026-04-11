@@ -2,7 +2,7 @@
 <html lang="zh-TW">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
 <title>Vibe KTV - 主持人</title>
 <style>
 * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -79,6 +79,13 @@ audio { width: 100%; margin-top: 8px; }
 .qr-area canvas { border-radius: 12px; }
 #qr-canvas { display: flex; justify-content: center; }
 .qr-url { font-size: 0.8rem; color: #666; margin-top: 8px; }
+.btn-room {
+  display: block; width: 100%; margin-top: 10px; padding: 10px;
+  background: rgba(255,255,255,0.07);
+  border: 1px solid rgba(255,255,255,0.15);
+  border-radius: 12px; color: #aaa; cursor: pointer;
+  font-size: 0.85rem; text-align: center; text-decoration: none;
+}
 </style>
 </head>
 <body>
@@ -92,6 +99,7 @@ audio { width: 100%; margin-top: 8px; }
   <div class="qr-area">
     <div id="qr-canvas"></div>
     <div class="qr-url" id="qr-url"></div>
+    <a class="btn-room" href="/room.html" target="_blank">🖥️ 在大螢幕顯示房間（讓大家掃碼）</a>
   </div>
 </div>
 
@@ -176,7 +184,7 @@ const LYRIC_TIMES = [
 let lastLyricIndex = -1;
 
 // ---- QR Code ----
-const joinUrl = `${window.location.protocol}//${window.location.hostname}:${window.location.port || 3000}`;
+const joinUrl = window.location.origin;
 document.getElementById('qr-url').textContent = joinUrl;
 new QRCode(document.getElementById('qr-canvas'), {
   text: joinUrl,

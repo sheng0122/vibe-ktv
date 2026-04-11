@@ -16,6 +16,9 @@ const state = createGameState();
 let gameInProgress = false;
 
 io.on('connection', (socket) => {
+  // 新連線時推送當前玩家列表（供 room.html 初始化）
+  socket.emit('player-list', getPlayerList(state));
+
   // 玩家加入
   socket.on('join', (payload) => {
     const name = (payload && typeof payload === 'object' && typeof payload.name === 'string')

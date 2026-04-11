@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Vibe KTV - 掃碼加入</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  background: #0a0a14;
+  color: #fff;
+  font-family: -apple-system, 'Helvetica Neue', sans-serif;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 40px 20px;
+}
+
+.title {
+  font-size: 2rem;
+  font-weight: 900;
+  letter-spacing: 4px;
+  margin-bottom: 4px;
+}
+
+.subtitle {
+  color: #555;
+  font-size: 0.9rem;
+  margin-bottom: 40px;
+  letter-spacing: 2px;
+}
+
+.main-layout {
+  display: flex;
+  gap: 60px;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  justify-content: center;
+  width: 100%;
+  max-width: 800px;
+}
+
+.qr-section {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+
+.qr-wrapper {
+  padding: 20px;
+  background: #fff;
+  border-radius: 20px;
+  box-shadow: 0 0 60px rgba(170, 0, 255, 0.3);
+}
+
+.join-url {
+  font-size: 1rem;
+  color: #888;
+  letter-spacing: 1px;
+}
+
+.scan-hint {
+  font-size: 0.8rem;
+  color: #444;
+}
+
+.players-section {
+  flex: 1;
+  min-width: 220px;
+}
+
+.section-label {
+  font-size: 0.7rem;
+  color: #444;
+  text-transform: uppercase;
+  letter-spacing: 3px;
+  margin-bottom: 16px;
+}
+
+.player-count {
+  font-size: 3rem;
+  font-weight: 900;
+  color: #ff0066;
+  line-height: 1;
+  margin-bottom: 8px;
+}
+
+.player-count-label {
+  font-size: 0.85rem;
+  color: #555;
+  margin-bottom: 24px;
+}
+
+.player-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 400px;
+  overflow-y: auto;
+}
+
+.player-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: rgba(255,255,255,0.05);
+  border-radius: 10px;
+  padding: 10px 14px;
+  font-size: 0.9rem;
+  animation: slideIn 0.3s ease-out;
+}
+
+@keyframes slideIn {
+  from { opacity: 0; transform: translateX(-10px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+
+.player-emoji { font-size: 1.4rem; }
+.player-name  { color: #ccc; }
+.player-animal { font-size: 0.75rem; color: #555; margin-left: auto; }
+
+.empty-hint {
+  color: #333;
+  font-size: 0.85rem;
+  padding: 20px 0;
+}
+
+.status-dot {
+  display: inline-block;
+  width: 8px; height: 8px;
+  background: #00ff88;
+  border-radius: 50%;
+  margin-right: 8px;
+  animation: pulse 2s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50%       { opacity: 0.3; }
+}
+
+.footer {
+  margin-top: 40px;
+  font-size: 0.75rem;
+  color: #333;
+}
+</style>
+</head>
+<body>
+
+<div class="title">🎤 Vibe KTV</div>
+<div class="subtitle">掃描 QR Code 加入遊戲</div>
+
+<div class="main-layout">
+  <!-- QR Code -->
+  <div class="qr-section">
+    <div class="qr-wrapper">
+      <div id="qr-canvas"></div>
+    </div>
+    <div class="join-url" id="join-url"></div>
+    <div class="scan-hint">用手機掃描即可加入</div>
+  </div>
+
+  <!-- 玩家列表 -->
+  <div class="players-section">
+    <div class="section-label"><span class="status-dot"></span>已加入玩家</div>
+    <div class="player-count" id="player-count">0</div>
+    <div class="player-count-label">人已加入</div>
+    <div class="player-list" id="player-list">
+      <div class="empty-hint">等待玩家掃碼加入...</div>
+    </div>
+  </div>
+</div>
+
+<div class="footer">主持人頁面：<span id="host-url"></span></div>
+
+<script src="/qrcode.min.js"></script>
+<script src="/socket.io/socket.io.js"></script>
+<script>
+const joinUrl = window.location.origin;
+document.getElementById('join-url').textContent = joinUrl;
+document.getElementById('host-url').textContent = `${joinUrl}/host.html`;
+
+new QRCode(document.getElementById('qr-canvas'), {
+  text: joinUrl,
+  width: 220,
+  height: 220,
+  colorDark: '#0a0a14',
+  colorLight: '#ffffff',
+});
+
+const socket = io();
+
+socket.on('player-list', (players) => {
+  document.getElementById('player-count').textContent = players.length;
+  const list = document.getElementById('player-list');
+  if (players.length === 0) {
+    list.innerHTML = '<div class="empty-hint">等待玩家掃碼加入...</div>';
+    return;
+  }
+  list.innerHTML = players.map(p => {
+    const safeName = p.name.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    return `<div class="player-item">
+      <span class="player-emoji">${p.animal.emoji}</span>
+      <span class="player-name">${safeName}</span>
+      <span class="player-animal">${p.animal.name}</span>
+    </div>`;
+  }).join('');
+});
+
+// 遊戲開始時顯示提示
+socket.on('countdown', () => {
+  document.querySelector('.subtitle').textContent = '遊戲即將開始！';
+});
+
+socket.on('play', () => {
+  document.querySelector('.subtitle').textContent = '🎵 遊戲進行中...';
+  document.querySelector('.scan-hint').textContent = '遊戲進行中，新玩家請等待下一局';
+});
+</script>
+</body>
+</html>
