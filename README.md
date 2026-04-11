@@ -2,6 +2,8 @@
 
 互動式 KTV 遊戲：讓每個人的手機變成氣氛燈，隨著歌曲節拍發出動物叫聲！
 
+🌐 **線上體驗：[https://vibektv.vibelab.cc/](https://vibektv.vibelab.cc/)**
+
 ---
 
 ## 功能介紹
